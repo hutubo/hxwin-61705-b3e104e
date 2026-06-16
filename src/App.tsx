@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import "./styles.css";
 
 const project = {
@@ -97,9 +97,61 @@ const project = {
   ]
 } as const;
 
+const DRAFT_KEY = "ship-log-draft";
+
 export default function App() {
   const [filter, setFilter] = useState<string>(project.filters[0]);
   const [selected, setSelected] = useState(0);
+  const [formData, setFormData] = useState({
+    船位: "",
+    航向: "",
+    航速: "",
+    交接备注: "",
+    补充备注: ""
+  });
+  const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(DRAFT_KEY);
+    if (saved) {
+      try {
+        const { data, savedAt } = JSON.parse(saved);
+        setFormData(data);
+        setLastSavedTime(savedAt);
+      } catch (_e) {
+        // 忽略解析错误
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const hasContent = Object.values(formData).some((v) => v.trim() !== "");
+    if (hasContent) {
+      const savedAt = new Date().toLocaleString("zh-CN");
+      localStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({ data: formData, savedAt })
+      );
+      setLastSavedTime(savedAt);
+    }
+  }, [formData]);
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleSubmit = () => {
+    localStorage.removeItem(DRAFT_KEY);
+    setFormData({
+      船位: "",
+      航向: "",
+      航速: "",
+      交接备注: "",
+      补充备注: ""
+    });
+    setLastSavedTime(null);
+  };
+
   const visibleRecords = useMemo(() => {
     if (filter === project.filters[0]) return project.records;
     return project.records.filter((row) => row.join(" ").includes(filter));
@@ -182,15 +234,26 @@ export default function App() {
           </section>
 
           <section className="panel">
-            <h2>快速录入</h2>
+            <div className="panel-header">
+              <h2>快速录入</h2>
+              {lastSavedTime && <span className="draft-status">草稿已保存 · {lastSavedTime}</span>}
+            </div>
             <div className="form-grid">
               {project.form.map((field) => (
-                <label key={field}>{field}<input placeholder={"填写" + field} /></label>
+                <label key={field}>{field}<input
+                  placeholder={"填写" + field}
+                  value={formData[field as keyof typeof formData]}
+                  onChange={(e) => handleInputChange(field, e.target.value)}
+                /></label>
               ))}
-              <textarea placeholder="补充专业备注" />
+              <textarea
+                placeholder="补充专业备注"
+                value={formData.补充备注}
+                onChange={(e) => handleInputChange("补充备注", e.target.value)}
+              />
             </div>
             <div className="actions">
-              <button className="primary">保存记录</button>
+              <button className="primary" onClick={handleSubmit}>保存记录</button>
               <button className="secondary">导出JSON</button>
             </div>
           </section>
