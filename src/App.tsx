@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import "./styles.css";
 
 const project = {
@@ -110,12 +110,14 @@ export default function App() {
     补充备注: ""
   });
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
+  const skipAutoSave = useRef(false);
 
   useEffect(() => {
     const saved = localStorage.getItem(DRAFT_KEY);
     if (saved) {
       try {
         const { data, savedAt } = JSON.parse(saved);
+        skipAutoSave.current = true;
         setFormData(data);
         setLastSavedTime(savedAt);
       } catch (_e) {
@@ -125,6 +127,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (skipAutoSave.current) {
+      skipAutoSave.current = false;
+      return;
+    }
     const hasContent = Object.values(formData).some((v) => v.trim() !== "");
     if (hasContent) {
       const savedAt = new Date().toLocaleString("zh-CN");
